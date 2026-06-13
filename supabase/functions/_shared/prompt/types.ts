@@ -21,6 +21,16 @@ export interface BrainService {
   interval?: number;
 }
 
+export interface BrainProduct {
+  name?: string;
+  /** preço formatado (R$ ...) */
+  price?: string;
+  /** controla estoque? */
+  tracked?: boolean;
+  /** unidades em estoque (quando tracked) */
+  stock?: number | null;
+}
+
 export interface BrainCombo {
   name?: string;
   kind?: "pacote" | "condicional";
@@ -70,6 +80,8 @@ export interface TenantBrain {
   /** Outras unidades ativas, para a Lena citar quando perguntarem. */
   otherUnits?: { name: string; address?: string }[];
   services?: BrainService[];
+  /** produtos à venda (com estoque) */
+  products?: BrainProduct[];
   /** combos: pacotes fechados e ofertas condicionais */
   combos?: BrainCombo[];
   promo?: string;

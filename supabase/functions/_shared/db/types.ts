@@ -630,6 +630,7 @@ export type Database = {
           landmark: string | null
           parking: string | null
           payments: Json
+          persona_age: number | null
           promo: string | null
           restrictions: string | null
           segment: string
@@ -652,6 +653,7 @@ export type Database = {
           landmark?: string | null
           parking?: string | null
           payments?: Json
+          persona_age?: number | null
           promo?: string | null
           restrictions?: string | null
           segment: string
@@ -674,6 +676,7 @@ export type Database = {
           landmark?: string | null
           parking?: string | null
           payments?: Json
+          persona_age?: number | null
           promo?: string | null
           restrictions?: string | null
           segment?: string
@@ -969,6 +972,56 @@ export type Database = {
           },
           {
             foreignKeyName: "tenant_notes_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tenant_products: {
+        Row: {
+          active: boolean
+          created_at: string
+          description: string | null
+          id: string
+          name: string
+          position: number
+          price_cents: number | null
+          stock: number | null
+          tenant_id: string
+          track_stock: boolean
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          description?: string | null
+          id?: string
+          name: string
+          position?: number
+          price_cents?: number | null
+          stock?: number | null
+          tenant_id: string
+          track_stock?: boolean
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          description?: string | null
+          id?: string
+          name?: string
+          position?: number
+          price_cents?: number | null
+          stock?: number | null
+          tenant_id?: string
+          track_stock?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tenant_products_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"

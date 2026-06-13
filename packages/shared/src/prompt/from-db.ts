@@ -20,6 +20,15 @@ interface ComboLite {
   items: { service_id: string; qty: number }[];
 }
 
+/** Produto mínimo vindo do banco. */
+interface ProductLite {
+  name: string;
+  price_cents: number | null;
+  track_stock: boolean;
+  stock: number | null;
+  active: boolean;
+}
+
 /** Unidade mínima vinda do banco. */
 interface UnitLite {
   name: string;
@@ -167,6 +176,7 @@ export function brainRecordToPrompt(
   categories: CategoryLite[] = [],
   combos: ComboLite[] = [],
   units: UnitLite[] = [],
+  products: ProductLite[] = [],
 ): TenantBrain {
   const b = brain as BrainExtra;
   const catLabel = categoryLabels(categories);
@@ -215,5 +225,13 @@ export function brainRecordToPrompt(
         interval: s.session_interval_days ?? undefined,
       })),
     combos: combosToPrompt(combos, serviceNames),
+    products: products
+      .filter((p) => p.active && p.name?.trim())
+      .map((p) => ({
+        name: p.name,
+        price: formatPriceBRL(p.price_cents),
+        tracked: p.track_stock,
+        stock: p.track_stock ? (p.stock ?? 0) : null,
+      })),
   };
 }

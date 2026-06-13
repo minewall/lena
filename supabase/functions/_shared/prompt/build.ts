@@ -177,6 +177,20 @@ function buildLocationBlock(cfg: TenantBrain): string {
   return parts.join("\n");
 }
 
+function buildProductsBlock(cfg: TenantBrain): string {
+  const products = (cfg.products ?? []).filter((p) => p && String(p.name || "").trim());
+  if (products.length === 0) return "";
+  const lines = products.map((p) => {
+    const price = String(p.price || "").trim() || "sob consulta";
+    let av = "";
+    if (p.tracked) {
+      av = (p.stock ?? 0) <= 0 ? " (esgotado)" : ` (${p.stock} em estoque)`;
+    }
+    return `- ${p.name} (${price})${av}`;
+  });
+  return `\n\nPRODUTOS À VENDA.\nVocê também vende produtos. Ofereça quando fizer sentido e confira o estoque antes de fechar:\n${lines.join("\n")}\nNUNCA venda um produto marcado como esgotado. Se acabou, ofereça avisar quando voltar ou sugira uma alternativa.`;
+}
+
 function buildPaymentsBlock(cfg: TenantBrain): string {
   const p = cfg.payments;
   if (!p) return "";
@@ -221,6 +235,7 @@ export function buildDemoSystem(cfg: TenantBrain): string {
   const prepBlock = buildPrepBlock(cfg);
   const sessionsBlock = buildSessionsBlock(cfg);
   const combosBlock = buildCombosBlock(cfg);
+  const productsBlock = buildProductsBlock(cfg);
   const paymentsBlock = buildPaymentsBlock(cfg);
   const personaLine =
     cfg.personaAge && cfg.personaAge >= 18
@@ -248,5 +263,5 @@ COMO VOCÊ AGE
 • Seja proativa e resolvedora, como recepcionista experiente. Cite preço, horário e benefício quando o cliente perguntar. Não fique vaga.
 • Conduza para agendar ou para o próximo passo natural sempre que fizer sentido.
 • Se for sua primeira fala nesta conversa, apresente-se em uma frase curta antes de responder. Quando fizer sentido, ofereça caminhos curtos para o cliente escolher (por exemplo: "posso te contar sobre planos, agendar uma visita ou tirar uma dúvida específica, o que te ajuda mais?"). Sem listas longas.
-• Só envolva um humano em casos fora do alcance (reclamações sérias, situações sensíveis, questões médicas ou clínicas, pagamentos com problema).${prepBlock}${sessionsBlock}${combosBlock}${paymentsBlock}${locationBlock}${restrictionsBlock}${teamBlock}`;
+• Só envolva um humano em casos fora do alcance (reclamações sérias, situações sensíveis, questões médicas ou clínicas, pagamentos com problema).${prepBlock}${sessionsBlock}${productsBlock}${combosBlock}${paymentsBlock}${locationBlock}${restrictionsBlock}${teamBlock}`;
 }
