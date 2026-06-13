@@ -3,6 +3,8 @@ import { supabase } from "./supabase";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as unknown as { from: (t: string) => any };
 
+export type StaffAccessLevel = "profissional" | "gestor" | "dono";
+
 export interface Staff {
   id: string;
   tenant_id: string;
@@ -11,7 +13,13 @@ export interface Staff {
   color: string;
   active: boolean;
   position: number;
+  whatsapp_e164: string | null;
+  access_code: string | null;
+  access_level: StaffAccessLevel;
 }
+
+const STAFF_COLS =
+  "id,tenant_id,name,role,color,active,position,whatsapp_e164,access_code,access_level";
 
 /** Paleta fixa de 10 cores — uma por profissional. */
 export const STAFF_COLORS = [
@@ -36,7 +44,7 @@ export function nextColor(usedColors: string[]): string {
 export async function loadStaff(tenantId: string): Promise<Staff[]> {
   const { data, error } = await db
     .from("tenant_staff")
-    .select("id,tenant_id,name,role,color,active,position")
+    .select(STAFF_COLS)
     .eq("tenant_id", tenantId)
     .eq("active", true)
     .order("position", { ascending: true });
@@ -47,7 +55,7 @@ export async function loadStaff(tenantId: string): Promise<Staff[]> {
 export async function loadAllStaff(tenantId: string): Promise<Staff[]> {
   const { data, error } = await db
     .from("tenant_staff")
-    .select("id,tenant_id,name,role,color,active,position")
+    .select(STAFF_COLS)
     .eq("tenant_id", tenantId)
     .order("position", { ascending: true });
   if (error) throw new Error(error.message);
@@ -72,7 +80,19 @@ export async function createStaff(
 
 export async function updateStaff(
   id: string,
-  patch: Partial<Pick<Staff, "name" | "role" | "color" | "active" | "position">>,
+  patch: Partial<
+    Pick<
+      Staff,
+      | "name"
+      | "role"
+      | "color"
+      | "active"
+      | "position"
+      | "whatsapp_e164"
+      | "access_code"
+      | "access_level"
+    >
+  >,
 ): Promise<void> {
   const { error } = await db.from("tenant_staff").update(patch).eq("id", id);
   if (error) throw new Error(error.message);
