@@ -11,6 +11,7 @@ import { CerebroServicos } from "./pages/Cerebro/Servicos";
 import { CerebroCombos } from "./pages/Cerebro/Combos";
 import { CerebroLocal } from "./pages/Cerebro/Local";
 import { CerebroPagamentos } from "./pages/Cerebro/Pagamentos";
+import { CerebroProdutos } from "./pages/Cerebro/Produtos";
 import { CerebroTom } from "./pages/Cerebro/Tom";
 import { ConfiguracoesEquipe } from "./pages/Configuracoes/Equipe";
 import { ConfiguracoesGeral } from "./pages/Configuracoes/Geral";
@@ -55,6 +56,7 @@ export function App() {
             <Route index element={<CerebroDados />} />
             <Route path="tom" element={<CerebroTom />} />
             <Route path="servicos" element={<CerebroServicos />} />
+            <Route path="produtos" element={<CerebroProdutos />} />
             <Route path="combos" element={<CerebroCombos />} />
             <Route path="local" element={<CerebroLocal />} />
             <Route path="pagamentos" element={<CerebroPagamentos />} />
