@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { recadoFrom, type RecadoSeverity, type RecadoSignal } from "../lib/recados";
+import type { Recado, RecadoSeverity } from "../lib/recados";
 
 /* Recados da Lena: a Lena lê a operação e deixa 2-3 recados acionáveis no topo
    do Hoje. Superfície única (1 avatar + lista) em vez de vários balões soltos.
@@ -37,22 +37,18 @@ function readDismissed(tenantId: string): Set<string> {
 
 export function RecadosLena({
   tenantId,
-  signals,
+  recados: all,
 }: {
   tenantId: string;
-  signals: RecadoSignal[];
+  recados: Recado[];
 }) {
   const [dismissed, setDismissed] = useState<Set<string>>(() =>
     readDismissed(tenantId),
   );
 
   const recados = useMemo(
-    () =>
-      signals
-        .filter((s) => !dismissed.has(s.kind))
-        .slice(0, MAX_VISIBLE)
-        .map(recadoFrom),
-    [signals, dismissed],
+    () => all.filter((r) => !dismissed.has(r.kind)).slice(0, MAX_VISIBLE),
+    [all, dismissed],
   );
 
   if (recados.length === 0) return null;

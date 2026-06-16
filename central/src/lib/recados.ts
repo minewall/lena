@@ -37,7 +37,7 @@ export interface Recado {
   action: { to: string; label: string };
 }
 
-export async function loadRecados(tenantId: string): Promise<RecadoSignal[]> {
+async function loadSignals(tenantId: string): Promise<RecadoSignal[]> {
   const { data, error } = await (
     supabase.rpc as unknown as (
       fn: string,
@@ -50,6 +50,59 @@ export async function loadRecados(tenantId: string): Promise<RecadoSignal[]> {
     throw new Error(error.message);
   }
   return (data ?? []) as RecadoSignal[];
+}
+
+/** Briefing diário do Haiku persistido (public.lena_recados) para hoje. */
+interface PersistedRecado {
+  kind: RecadoKind;
+  text: string;
+  signal: RecadoSignal | null;
+}
+
+async function loadPersistedToday(tenantId: string): Promise<PersistedRecado[]> {
+  const today = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD local
+  const db = supabase as unknown as { from: (t: string) => any }; // tabela nova, fora dos tipos
+  try {
+    const { data, error } = await db
+      .from("lena_recados")
+      .select("kind, text, signal")
+      .eq("tenant_id", tenantId)
+      .eq("recado_date", today)
+      .order("position", { ascending: true });
+    if (error) return []; // tabela ainda não publicada → sem voz Haiku, usa template
+    return (data ?? []) as PersistedRecado[];
+  } catch {
+    return [];
+  }
+}
+
+/** O sinal mudou desde a geração do briefing? Se mudou, o texto do Haiku pode
+    estar com número defasado → preferimos o template (vivo). */
+function signalChanged(live: RecadoSignal, gen: RecadoSignal | null): boolean {
+  if (!gen) return true;
+  if (live.count !== gen.count) return true;
+  const a = Number(live.extra?.sem_confirmar ?? -1);
+  const b = Number(gen.extra?.sem_confirmar ?? -1);
+  return a !== b;
+}
+
+/** Recados do Hoje: sinais VIVOS (frescor) com a voz do Haiku quando o sinal
+    não mudou desde a geração; template como base e fallback. */
+export async function loadRecados(tenantId: string): Promise<Recado[]> {
+  const [signals, persisted] = await Promise.all([
+    loadSignals(tenantId),
+    loadPersistedToday(tenantId),
+  ]);
+  const voiceByKind = new Map(persisted.map((p) => [p.kind, p]));
+
+  return signals.map((sig) => {
+    const base = recadoFrom(sig);
+    const p = voiceByKind.get(sig.kind);
+    if (p && !signalChanged(sig, p.signal)) {
+      return { ...base, text: p.text };
+    }
+    return base;
+  });
 }
 
 /* ── Voz da Lena (1ª pessoa, sem travessões, sem emoji) ───────────────────── */

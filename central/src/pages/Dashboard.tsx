@@ -7,7 +7,7 @@ import {
 } from "../lib/dashboard";
 import { fmtHHMM, loadAppointmentsForRange, type Appointment } from "../lib/agenda";
 import { loadConversations, type ConversationListItem } from "../lib/conversations";
-import { loadRecados, type RecadoSignal } from "../lib/recados";
+import { loadRecados, type Recado } from "../lib/recados";
 import { relativeTime } from "../lib/time";
 import { useAuth } from "../store/auth";
 import { Card } from "../components/ui";
@@ -38,7 +38,7 @@ export function Dashboard() {
   const [revenue, setRevenue] = useState<{ totalCents: number; count: number } | null>(null);
   const [todayAppts, setTodayAppts] = useState<Appointment[] | null>(null);
   const [recentConvs, setRecentConvs] = useState<ConversationListItem[] | null>(null);
-  const [recadoSignals, setRecadoSignals] = useState<RecadoSignal[]>([]);
+  const [recados, setRecados] = useState<Recado[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [insightDismissed, setInsightDismissed] = useState(false);
@@ -63,7 +63,7 @@ export function Dashboard() {
         setRevenue(r);
         setTodayAppts(a);
         setRecentConvs(c.slice(0, 5));
-        setRecadoSignals(rec);
+        setRecados(rec);
       })
       .catch((e) => setError((e as Error).message))
       .finally(() => setLoading(false));
@@ -129,8 +129,8 @@ export function Dashboard() {
 
       {/* Recados da Lena — superfície proativa; cai no insight-saudação quando
           não há nada acionável (ou a RPC ainda não está publicada). */}
-      {currentTenantId && recadoSignals.length > 0 ? (
-        <RecadosLena tenantId={currentTenantId} signals={recadoSignals} />
+      {currentTenantId && recados.length > 0 ? (
+        <RecadosLena tenantId={currentTenantId} recados={recados} />
       ) : !insightDismissed && stats && todayAppts ? (
         <DashboardInsight
           stats={stats}
