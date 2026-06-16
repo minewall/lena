@@ -15,8 +15,9 @@ import { AgendaWeek } from "./Week";
 import { AgendaMonth } from "./Month";
 import { StaffManager } from "./StaffManager";
 import { BookingModal } from "./BookingModal";
+import { AgendaUpcoming } from "./Upcoming";
 
-type View = "dia" | "semana" | "quinzena" | "mes";
+type View = "dia" | "semana" | "quinzena" | "mes" | "próximos";
 
 function mondayOf(d: Date): Date {
   const dow = d.getDay(); // 0=dom
@@ -54,15 +55,16 @@ function navLabel(anchor: Date, view: View): string {
 }
 
 function navigate(anchor: Date, view: View, dir: 1 | -1): Date {
-  const steps: Record<View, number> = { dia: 1, semana: 7, quinzena: 14, mes: 30 };
+  const steps: Record<View, number> = { dia: 1, semana: 7, quinzena: 14, mes: 30, "próximos": 0 };
   return addDays(anchor, steps[view] * dir);
 }
 
 const VIEWS: { key: View; label: string }[] = [
-  { key: "dia",      label: "Dia" },
-  { key: "semana",   label: "Semana" },
-  { key: "quinzena", label: "Quinzena" },
-  { key: "mes",      label: "Mês" },
+  { key: "dia",       label: "Dia" },
+  { key: "semana",    label: "Semana" },
+  { key: "quinzena",  label: "Quinzena" },
+  { key: "mes",       label: "Mês" },
+  { key: "próximos",  label: "Próximos" },
 ];
 
 export function Agenda() {
@@ -81,7 +83,7 @@ export function Agenda() {
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const reload = useCallback(async () => {
-    if (!tenantId) return;
+    if (!tenantId || view === "próximos") return; // Próximos carrega os próprios dados
     try {
       const [from, to] = rangeForView(anchor, view);
       const [appts, staff, avail] = await Promise.all([
@@ -148,7 +150,8 @@ export function Agenda() {
         </div>
       </header>
 
-      {/* Navegação de período */}
+      {/* Navegação de período (só nas visões de calendário) */}
+      {view !== "próximos" && (
       <div className="flex items-center gap-3">
         <button
           type="button"
@@ -182,11 +185,15 @@ export function Agenda() {
           <span className="text-xs text-cafe-muted animate-pulse-soft">carregando…</span>
         )}
       </div>
+      )}
 
       {error ? <StatusPill kind="error">{error}</StatusPill> : null}
 
-      {/* Conteúdo da visão */}
-      {!loading && (
+      {/* Próximos: lista própria, carrega seus dados */}
+      {view === "próximos" && <AgendaUpcoming tenantId={tenantId} />}
+
+      {/* Conteúdo das visões de calendário */}
+      {view !== "próximos" && !loading && (
         <>
           {view === "dia" && (
             <AgendaDay

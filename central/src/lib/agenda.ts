@@ -119,6 +119,50 @@ export async function loadUpcomingAppointments(
   return (data ?? []) as unknown as Appointment[];
 }
 
+/** Próximo compromisso com tags derivadas (1ª vez, sessão N/X) + manuais. */
+export interface UpcomingAppointment {
+  id: string;
+  starts_at: string;
+  ends_at: string;
+  status: "booked" | "confirmed";
+  origin: "lena" | "operador" | "externo";
+  contact_id: string | null;
+  customer_name: string | null;
+  contact_name: string | null;
+  contact_phone: string | null;
+  service_id: string | null;
+  service_name: string | null;
+  duration_min: number | null;
+  default_sessions: number;
+  staff_id: string | null;
+  staff_name: string | null;
+  staff_color: string | null;
+  staff_role: string | null;
+  notes: string | null;
+  tags: string[];
+  is_first_visit: boolean;
+  session_number: number | null;
+}
+
+/** Próximos agendamentos (booked/confirmed) com dados de tag derivados. */
+export async function loadUpcoming(
+  tenantId: string,
+  days = 30,
+): Promise<UpcomingAppointment[]> {
+  const { data, error } = await rpc("upcoming_appointments", {
+    p_tenant_id: tenantId,
+    p_days: days,
+  });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as UpcomingAppointment[];
+}
+
+/** Atualiza as tags manuais de um agendamento. */
+export async function setAppointmentTags(id: string, tags: string[]): Promise<void> {
+  const { error } = await db.from("appointments").update({ tags }).eq("id", id);
+  if (error) throw error;
+}
+
 /** Carrega todos os agendamentos num intervalo de datas (visão calendário). */
 export async function loadAppointmentsForRange(
   tenantId: string,
