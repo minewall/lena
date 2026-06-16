@@ -7,10 +7,12 @@ import {
 } from "../lib/dashboard";
 import { fmtHHMM, loadAppointmentsForRange, type Appointment } from "../lib/agenda";
 import { loadConversations, type ConversationListItem } from "../lib/conversations";
+import { loadRecados, type RecadoSignal } from "../lib/recados";
 import { relativeTime } from "../lib/time";
 import { useAuth } from "../store/auth";
 import { Card } from "../components/ui";
 import { LenaInline } from "../components/LenaInline";
+import { RecadosLena } from "../components/RecadosLena";
 
 const PERIODS = [
   { days: 1, label: "Hoje" },
@@ -36,6 +38,7 @@ export function Dashboard() {
   const [revenue, setRevenue] = useState<{ totalCents: number; count: number } | null>(null);
   const [todayAppts, setTodayAppts] = useState<Appointment[] | null>(null);
   const [recentConvs, setRecentConvs] = useState<ConversationListItem[] | null>(null);
+  const [recadoSignals, setRecadoSignals] = useState<RecadoSignal[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [insightDismissed, setInsightDismissed] = useState(false);
@@ -53,12 +56,14 @@ export function Dashboard() {
       loadLenaBookedRevenue(currentTenantId, days),
       loadAppointmentsForRange(currentTenantId, dayStart, dayEnd),
       loadConversations(currentTenantId, "open"),
+      loadRecados(currentTenantId),
     ])
-      .then(([s, r, a, c]) => {
+      .then(([s, r, a, c, rec]) => {
         setStats(s);
         setRevenue(r);
         setTodayAppts(a);
         setRecentConvs(c.slice(0, 5));
+        setRecadoSignals(rec);
       })
       .catch((e) => setError((e as Error).message))
       .finally(() => setLoading(false));
@@ -122,8 +127,11 @@ export function Dashboard() {
         <Card className="text-terracota-dark text-sm">{error}</Card>
       ) : null}
 
-      {/* Lena inline — insight contextual do dia */}
-      {!insightDismissed && stats && todayAppts ? (
+      {/* Recados da Lena — superfície proativa; cai no insight-saudação quando
+          não há nada acionável (ou a RPC ainda não está publicada). */}
+      {currentTenantId && recadoSignals.length > 0 ? (
+        <RecadosLena tenantId={currentTenantId} signals={recadoSignals} />
+      ) : !insightDismissed && stats && todayAppts ? (
         <DashboardInsight
           stats={stats}
           todayAppts={todayAppts}
