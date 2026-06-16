@@ -5,6 +5,16 @@ Itens deferidos para retomar depois.
 ## Próximo passo combinado
 - [ ] Após validar demanda (10+ interessados via `/interesse.html`), partir para o sistema funcional.
 
+## Dívida de infra — repo ↔ produção (2026-06-16)
+Descoberto ao investigar a "Lena fora do ar" (NÃO era queda — a Lena atendia normal; o que pegou foi a expectativa de ela simular a Clínica FWG). A produção (Edge Functions + banco) estava à frente do git: código aplicado direto em prod e nunca commitado.
+- [ ] **Mergear PR #1 — reconciliação repo↔prod.** Captura `tenant_products` (msg-processor + `_shared/prompt/*` + back-port em `packages/shared/src`, validado por round-trip) e resgata **5 migrations** ausentes do git, com SQL exato do ledger (`tenant_brain_ai_model`, `brain_restrictions_team`, `brain_persona_age`, `tenant_products`, `staff_copilot_access`). Nada foi deployado.
+- [ ] **Deploy do `msg-processor` BLOQUEADO neste ambiente** (egress não libera `api.supabase.com` + sem token). Necessário p/: (a) ativar o modo demo, (b) alinhar a `wa-webhook` (repo está à frente da v3 em prod). Caminho: liberar egress p/ supabase OU deployar da máquina local: `supabase functions deploy msg-processor --project-ref tirvnwsiokivrswdthge --no-verify-jwt --use-api` (⚠️ SEM `npm run sync:edge` antes, senão reverte features de prod).
+- [ ] **PR #2 — modo demonstração (vitrine / simular FWG) — PARADO a pedido.** Empilhado sobre o #1. Flag `demo_mode=true` já ligada no tenant Lena no banco, mas inócua até o deploy. Mergear/deployar só DEPOIS do #1.
+- [ ] **Re-baselinar histórico de migrations.** Timestamps do git (`…000001`) não batem com o ledger de prod (timestamps reais) — são registros paralelos. `reminders_cron` foi aplicado à mão (o cron `send-reminders-hourly` existe e roda, mas não está no ledger). Alinhar via `supabase migration list` + `migration repair`, ou squash a partir do schema atual. Não urgente; evita surpresas em `db push`.
+- [ ] **Deletar a Edge Function `ops-requeue`** (tombstone, retorna 410 "gone") no dashboard.
+- [ ] 🔒 **Revogar o Personal Access Token Supabase** gerado para o deploy (apareceu no chat) — `supabase.com/dashboard/account/tokens`.
+- [ ] **Processo:** parar de aplicar migration/deploy direto em prod sem commitar — foi a causa de todo o drift acima.
+
 ## Central da Lena — em andamento (2026-06-06)
 - [x] **E1** — fundação (monorepo, @lena/shared, Supabase lena-uno, scaffold da Central com magic link)
 - [x] **E2** — cérebro da Lena (tenant_brains/services/faqs + UI em `/cerebro`)
