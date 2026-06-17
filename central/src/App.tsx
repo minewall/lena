@@ -17,6 +17,11 @@ import { ConfiguracoesEquipe } from "./pages/Configuracoes/Equipe";
 import { ConfiguracoesGeral } from "./pages/Configuracoes/Geral";
 import { ConfiguracoesLayout } from "./pages/Configuracoes/Layout";
 import { ConfiguracoesWhatsapp } from "./pages/Configuracoes/Whatsapp";
+import { ConfiguracoesAparencia } from "./pages/Configuracoes/Aparencia";
+import { ConfiguracoesNotificacoes } from "./pages/Configuracoes/Notificacoes";
+import { ConfiguracoesBackup } from "./pages/Configuracoes/Backup";
+import { ConfiguracoesPrivacidade } from "./pages/Configuracoes/Privacidade";
+import { ConfiguracoesSobre } from "./pages/Configuracoes/Sobre";
 import { ConversasPage } from "./pages/Conversas";
 import { Agenda } from "./pages/Agenda/index";
 import { CreateTenant } from "./pages/CreateTenant";
@@ -84,6 +89,11 @@ export function App() {
             <Route index element={<ConfiguracoesGeral />} />
             <Route path="whatsapp" element={<ConfiguracoesWhatsapp />} />
             <Route path="equipe" element={<ConfiguracoesEquipe />} />
+            <Route path="aparencia" element={<ConfiguracoesAparencia />} />
+            <Route path="notificacoes" element={<ConfiguracoesNotificacoes />} />
+            <Route path="backup" element={<ConfiguracoesBackup />} />
+            <Route path="privacidade" element={<ConfiguracoesPrivacidade />} />
+            <Route path="sobre" element={<ConfiguracoesSobre />} />
           </Route>
         </Route>
 
