@@ -110,3 +110,60 @@ export async function setComboItems(
   const { error: insErr } = await supabase.from("tenant_combo_items").insert(rows);
   if (insErr) throw insErr;
 }
+
+// ── Vínculos de serviço (requisito/incluído/complemento + preço) ─────────
+// Tabela nova, ainda fora dos tipos gerados → cast localizado (igual clientes).
+const linksDb = supabase as unknown as {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  from: (t: string) => any;
+};
+
+export type ServiceLinkKind = "requisito" | "incluido" | "complemento";
+export type ServiceLinkPriceMode = "mantem" | "desconto" | "preco_fixo";
+
+export interface TenantServiceLink {
+  id: string;
+  tenant_id: string;
+  service_id: string;
+  linked_service_id: string;
+  kind: ServiceLinkKind;
+  price_mode: ServiceLinkPriceMode;
+  price_value: number | null;
+  position: number;
+}
+export type TenantServiceLinkInsert = Omit<TenantServiceLink, "id">;
+
+export async function loadServiceLinks(serviceId: string): Promise<TenantServiceLink[]> {
+  const { data, error } = await linksDb
+    .from("tenant_service_links")
+    .select("*")
+    .eq("service_id", serviceId)
+    .order("position", { ascending: true });
+  if (error) throw error;
+  return (data ?? []) as TenantServiceLink[];
+}
+
+export async function insertServiceLink(
+  input: TenantServiceLinkInsert,
+): Promise<TenantServiceLink> {
+  const { data, error } = await linksDb
+    .from("tenant_service_links")
+    .insert(input)
+    .select()
+    .single();
+  if (error) throw error;
+  return data as TenantServiceLink;
+}
+
+export async function updateServiceLink(
+  id: string,
+  patch: Partial<TenantServiceLink>,
+): Promise<void> {
+  const { error } = await linksDb.from("tenant_service_links").update(patch).eq("id", id);
+  if (error) throw error;
+}
+
+export async function deleteServiceLink(id: string): Promise<void> {
+  const { error } = await linksDb.from("tenant_service_links").delete().eq("id", id);
+  if (error) throw error;
+}

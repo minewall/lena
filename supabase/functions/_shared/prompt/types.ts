@@ -45,6 +45,17 @@ export interface BrainCombo {
   items?: string[];
 }
 
+/** Vínculo entre serviços: requisito/incluído/complemento + preço já em texto. */
+export interface BrainServiceLink {
+  /** serviço anfitrião (o que o cliente pediu) */
+  host?: string;
+  /** serviço vinculado */
+  linked?: string;
+  kind?: "requisito" | "incluido" | "complemento";
+  /** frase de preço pronta (ex.: "os dois por R$ 200,00"), ou vazio */
+  price?: string;
+}
+
 export interface TeamMember {
   name?: string;
   role?: string;
@@ -84,6 +95,8 @@ export interface TenantBrain {
   products?: BrainProduct[];
   /** combos: pacotes fechados e ofertas condicionais */
   combos?: BrainCombo[];
+  /** vínculos entre serviços (requisito/incluído/complemento + preço) */
+  links?: BrainServiceLink[];
   promo?: string;
   extras?: string;
   tone?: Tone | string;

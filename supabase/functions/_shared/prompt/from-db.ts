@@ -2,7 +2,7 @@
 // GERADO POR scripts/sync-edge-shared.mjs — NÃO EDITAR À MÃO.
 // Fonte: packages/shared/src/<subpkg>/<file>.ts
 // ==========================================================================
-import type { BrainCombo, TeamMember, TenantBrain } from "./types.ts";
+import type { BrainCombo, BrainServiceLink, TeamMember, TenantBrain } from "./types.ts";
 import type { TenantBrainRow, TenantService } from "../db/index.ts";
 
 /** Categoria mínima para montar o rótulo hierárquico. */
@@ -22,6 +22,15 @@ interface ComboLite {
   trigger_service_id: string | null;
   active?: boolean;
   items: { service_id: string; qty: number }[];
+}
+
+/** Vínculo de serviço mínimo vindo do banco. */
+interface LinkLite {
+  service_id: string;
+  linked_service_id: string;
+  kind: "requisito" | "incluido" | "complemento";
+  price_mode: "mantem" | "desconto" | "preco_fixo";
+  price_value: number | null;
 }
 
 /** Produto mínimo vindo do banco. */
@@ -174,6 +183,28 @@ function combosToPrompt(
     });
 }
 
+/** Vínculos de serviço → texto, resolvendo nomes; ignora vínculo cujo serviço
+    (anfitrião ou vinculado) não está na lista ativa. */
+function linksToPrompt(
+  links: LinkLite[],
+  serviceNames: Map<string, string>,
+): BrainServiceLink[] {
+  const out: BrainServiceLink[] = [];
+  for (const l of links) {
+    const host = serviceNames.get(l.service_id);
+    const linked = serviceNames.get(l.linked_service_id);
+    if (!host || !linked) continue;
+    let price: string | undefined;
+    if (l.price_mode === "desconto" && l.price_value != null) {
+      price = `${l.price_value}% de desconto no ${linked} se levar junto`;
+    } else if (l.price_mode === "preco_fixo" && l.price_value != null) {
+      price = `os dois por ${formatPriceBRL(l.price_value)}`;
+    }
+    out.push({ host, linked, kind: l.kind, price });
+  }
+  return out;
+}
+
 export function brainRecordToPrompt(
   brain: TenantBrainRow,
   services: TenantService[],
@@ -181,6 +212,7 @@ export function brainRecordToPrompt(
   combos: ComboLite[] = [],
   units: UnitLite[] = [],
   products: ProductLite[] = [],
+  links: LinkLite[] = [],
 ): TenantBrain {
   const b = brain as BrainExtra;
   const catLabel = categoryLabels(categories);
@@ -229,6 +261,7 @@ export function brainRecordToPrompt(
         interval: s.session_interval_days ?? undefined,
       })),
     combos: combosToPrompt(combos, serviceNames),
+    links: linksToPrompt(links, serviceNames),
     products: products
       .filter((p) => p.active && p.name?.trim())
       .map((p) => ({

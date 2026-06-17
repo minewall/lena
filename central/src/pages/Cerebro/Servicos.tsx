@@ -10,9 +10,16 @@ import {
 } from "../../lib/brain";
 import {
   deleteCategory,
+  deleteServiceLink,
   insertCategory,
+  insertServiceLink,
   loadCategories,
+  loadServiceLinks,
   updateCategory,
+  updateServiceLink,
+  type ServiceLinkKind,
+  type ServiceLinkPriceMode,
+  type TenantServiceLink,
 } from "../../lib/catalogo";
 import { useAuth } from "../../store/auth";
 import {
@@ -164,6 +171,8 @@ export function CerebroServicos() {
                       setOpenId((cur) => (cur === service.id ? null : service.id))
                     }
                     options={opts}
+                    tenantId={tenantId}
+                    allServices={items}
                     onUpdated={(u) =>
                       setItems((cur) => cur.map((s) => (s.id === u.id ? u : s)))
                     }
@@ -189,6 +198,8 @@ function ServiceListItem({
   open,
   onToggle,
   options,
+  tenantId,
+  allServices,
   onUpdated,
   onDeleted,
 }: {
@@ -196,6 +207,8 @@ function ServiceListItem({
   open: boolean;
   onToggle: () => void;
   options: { id: string; label: string }[];
+  tenantId: string;
+  allServices: TenantService[];
   onUpdated: (s: TenantService) => void;
   onDeleted: (id: string) => void;
 }) {
@@ -241,6 +254,8 @@ function ServiceListItem({
           <ServiceEditor
             service={service}
             options={options}
+            tenantId={tenantId}
+            allServices={allServices}
             onUpdated={onUpdated}
             onDeleted={onDeleted}
           />
@@ -401,11 +416,15 @@ function CategoryLine({
 function ServiceEditor({
   service,
   options,
+  tenantId,
+  allServices,
   onUpdated,
   onDeleted,
 }: {
   service: TenantService;
   options: { id: string; label: string }[];
+  tenantId: string;
+  allServices: TenantService[];
   onUpdated: (s: TenantService) => void;
   onDeleted: (id: string) => void;
 }) {
@@ -609,6 +628,12 @@ function ServiceEditor({
         </label>
       </div>
 
+      <ServiceLinksSection
+        tenantId={tenantId}
+        service={service}
+        allServices={allServices}
+      />
+
       <div className="flex items-center gap-3">
         <Button onClick={save} disabled={state === "saving"}>
           {state === "saving" ? "salvando…" : "Salvar"}
@@ -619,6 +644,203 @@ function ServiceEditor({
         {state === "saved" ? <StatusPill kind="saved">salvo</StatusPill> : null}
         {error ? <StatusPill kind="error">{error}</StatusPill> : null}
       </div>
+    </div>
+  );
+}
+
+/* ── Serviços vinculados (requisito/incluído/complemento + preço) ───────── */
+
+const KIND_OPTIONS: { v: ServiceLinkKind; label: string }[] = [
+  { v: "requisito", label: "Requisito (obrigatório)" },
+  { v: "incluido", label: "Já incluído" },
+  { v: "complemento", label: "Complemento (sugestão)" },
+];
+
+const PRICE_MODE_OPTIONS: { v: ServiceLinkPriceMode; label: string }[] = [
+  { v: "mantem", label: "Cada um seu preço" },
+  { v: "desconto", label: "Desconto % no vinculado" },
+  { v: "preco_fixo", label: "Preço fixo dos dois" },
+];
+
+function ServiceLinksSection({
+  tenantId,
+  service,
+  allServices,
+}: {
+  tenantId: string;
+  service: TenantService;
+  allServices: TenantService[];
+}) {
+  const [links, setLinks] = useState<TenantServiceLink[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadServiceLinks(service.id)
+      .then(setLinks)
+      .catch((e) => setError((e as Error).message));
+  }, [service.id]);
+
+  const others = allServices.filter((s) => s.id !== service.id);
+  const nameOf = (id: string) =>
+    allServices.find((s) => s.id === id)?.name ?? "serviço";
+
+  async function add() {
+    const target = others.find((o) => !(links ?? []).some((l) => l.linked_service_id === o.id));
+    if (!target) return;
+    try {
+      const created = await insertServiceLink({
+        tenant_id: tenantId,
+        service_id: service.id,
+        linked_service_id: target.id,
+        kind: "complemento",
+        price_mode: "mantem",
+        price_value: null,
+        position: (links ?? []).length,
+      });
+      setLinks((cur) => [...(cur ?? []), created]);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function patch(id: string, p: Partial<TenantServiceLink>) {
+    setLinks((cur) => (cur ?? []).map((l) => (l.id === id ? { ...l, ...p } : l)));
+    try {
+      await updateServiceLink(id, p);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function remove(id: string) {
+    setLinks((cur) => (cur ?? []).filter((l) => l.id !== id));
+    try {
+      await deleteServiceLink(id);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  if (links === null) {
+    return <p className="text-xs text-cafe-muted">carregando vínculos…</p>;
+  }
+
+  return (
+    <div className="rounded-[12px] border border-creme-edge bg-creme-soft/60 p-3">
+      <div className="mb-2 flex items-center justify-between">
+        <div>
+          <h4 className="text-[13px] font-bold text-cafe">Serviços vinculados</h4>
+          <p className="text-[11px] text-cafe-muted">
+            A Lena oferece o vínculo no momento certo (ex.: "para o {service.name || "serviço"}, a
+            limpeza é obrigatória; fecho os dois por R$ X").
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={add}
+          disabled={others.length <= (links?.length ?? 0)}
+          className="shrink-0 rounded-lg border border-creme-edge bg-white px-2.5 py-1 text-xs font-semibold text-terracota hover:bg-creme-soft disabled:opacity-50"
+        >
+          + Vincular
+        </button>
+      </div>
+
+      {error ? <p className="mb-2 text-xs text-terracota-dark">{error}</p> : null}
+
+      {links.length === 0 ? (
+        <p className="text-[12px] text-cafe-soft">
+          Nenhum vínculo. Use para requisitos (limpeza antes do clareamento),
+          itens já inclusos ou complementos que combinam.
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {links.map((l) => (
+            <li
+              key={l.id}
+              className="grid items-center gap-2 sm:grid-cols-[1.4fr_1.2fr_1.1fr_auto]"
+            >
+              <Select
+                value={l.linked_service_id}
+                onChange={(e) => patch(l.id, { linked_service_id: e.target.value })}
+              >
+                {others.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name || "Sem nome"}
+                  </option>
+                ))}
+                {/* o vinculado atual pode ter sumido da lista ativa */}
+                {!others.some((o) => o.id === l.linked_service_id) ? (
+                  <option value={l.linked_service_id}>{nameOf(l.linked_service_id)}</option>
+                ) : null}
+              </Select>
+
+              <Select
+                value={l.kind}
+                onChange={(e) => patch(l.id, { kind: e.target.value as ServiceLinkKind })}
+              >
+                {KIND_OPTIONS.map((k) => (
+                  <option key={k.v} value={k.v}>
+                    {k.label}
+                  </option>
+                ))}
+              </Select>
+
+              <Select
+                value={l.price_mode}
+                onChange={(e) =>
+                  patch(l.id, {
+                    price_mode: e.target.value as ServiceLinkPriceMode,
+                    price_value: null,
+                  })
+                }
+              >
+                {PRICE_MODE_OPTIONS.map((m) => (
+                  <option key={m.v} value={m.v}>
+                    {m.label}
+                  </option>
+                ))}
+              </Select>
+
+              <div className="flex items-center gap-2">
+                {l.price_mode !== "mantem" ? (
+                  <TextInput
+                    type="number"
+                    min={0}
+                    step={l.price_mode === "desconto" ? 1 : 0.01}
+                    placeholder={l.price_mode === "desconto" ? "%" : "R$"}
+                    value={
+                      l.price_value == null
+                        ? ""
+                        : l.price_mode === "preco_fixo"
+                          ? l.price_value / 100
+                          : l.price_value
+                    }
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      if (raw === "") return patch(l.id, { price_value: null });
+                      const n = Number(raw);
+                      if (Number.isNaN(n)) return;
+                      patch(l.id, {
+                        price_value:
+                          l.price_mode === "preco_fixo" ? Math.round(n * 100) : Math.round(n),
+                      });
+                    }}
+                    className="w-20"
+                  />
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => remove(l.id)}
+                  title="Remover vínculo"
+                  className="shrink-0 text-cafe-muted hover:text-terracota-dark"
+                >
+                  ✕
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

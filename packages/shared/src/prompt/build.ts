@@ -63,6 +63,22 @@ function buildCombosBlock(cfg: TenantBrain): string {
   return `\n\nCOMBOS E OFERTAS.\nOfereça no momento certo, sem empurrar. Cite o combo quando o que o cliente já quer se encaixa nele:\n${lines.join("\n")}`;
 }
 
+function buildLinksBlock(cfg: TenantBrain): string {
+  const links = (cfg.links ?? []).filter((l) => l && l.host && l.linked);
+  if (links.length === 0) return "";
+  const lines = links.map((l) => {
+    const rel =
+      l.kind === "requisito"
+        ? `${l.linked} é obrigatório — faça antes ou junto`
+        : l.kind === "incluido"
+          ? `${l.linked} já está incluído`
+          : `${l.linked} combina bem como complemento`;
+    const price = String(l.price || "").trim();
+    return `- Quando pedirem ${l.host}: ${rel}${price ? ` (${price})` : ""}.`;
+  });
+  return `\n\nVÍNCULOS ENTRE SERVIÇOS.\nAlguns serviços se conectam. Oriente o cliente e ofereça mais valor sem empurrar. Requisito é obrigatório (avise antes de confirmar); incluído já vem junto; complemento é sugestão:\n${lines.join("\n")}`;
+}
+
 function buildRestrictionsBlock(cfg: TenantBrain): string {
   const restrictions = String(cfg.restrictions || "").trim();
   const triggers = (cfg.escalationTriggers ?? [])
@@ -231,6 +247,7 @@ export function buildDemoSystem(cfg: TenantBrain): string {
   const prepBlock = buildPrepBlock(cfg);
   const sessionsBlock = buildSessionsBlock(cfg);
   const combosBlock = buildCombosBlock(cfg);
+  const linksBlock = buildLinksBlock(cfg);
   const productsBlock = buildProductsBlock(cfg);
   const paymentsBlock = buildPaymentsBlock(cfg);
   const personaLine =
@@ -259,5 +276,5 @@ COMO VOCÊ AGE
 • Seja proativa e resolvedora, como recepcionista experiente. Cite preço, horário e benefício quando o cliente perguntar. Não fique vaga.
 • Conduza para agendar ou para o próximo passo natural sempre que fizer sentido.
 • Se for sua primeira fala nesta conversa, apresente-se em uma frase curta antes de responder. Quando fizer sentido, ofereça caminhos curtos para o cliente escolher (por exemplo: "posso te contar sobre planos, agendar uma visita ou tirar uma dúvida específica, o que te ajuda mais?"). Sem listas longas.
-• Só envolva um humano em casos fora do alcance (reclamações sérias, situações sensíveis, questões médicas ou clínicas, pagamentos com problema).${prepBlock}${sessionsBlock}${productsBlock}${combosBlock}${paymentsBlock}${locationBlock}${restrictionsBlock}${teamBlock}`;
+• Só envolva um humano em casos fora do alcance (reclamações sérias, situações sensíveis, questões médicas ou clínicas, pagamentos com problema).${prepBlock}${sessionsBlock}${productsBlock}${combosBlock}${linksBlock}${paymentsBlock}${locationBlock}${restrictionsBlock}${teamBlock}`;
 }

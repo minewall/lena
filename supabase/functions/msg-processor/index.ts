@@ -286,7 +286,7 @@ async function respondWithLena(
   }
 
   // load brain + services + categorias + combos + contact + tenant (timezone)
-  const [brainQ, servicesQ, categoriesQ, combosQ, unitsQ, productsQ, contactQ, tenantQ] =
+  const [brainQ, servicesQ, categoriesQ, combosQ, unitsQ, productsQ, linksQ, contactQ, tenantQ] =
     await Promise.all([
       sb.from("tenant_brains").select("*").eq("tenant_id", tenantId).maybeSingle(),
       sb
@@ -317,6 +317,11 @@ async function respondWithLena(
         .eq("tenant_id", tenantId)
         .eq("active", true)
         .order("position", { ascending: true }),
+      sb
+        .from("tenant_service_links")
+        .select("service_id, linked_service_id, kind, price_mode, price_value")
+        .eq("tenant_id", tenantId)
+        .order("position", { ascending: true }),
       sb.from("contacts").select("name, notes").eq("id", ctx.contactId).maybeSingle(),
       sb.from("tenants").select("timezone").eq("id", tenantId).maybeSingle(),
     ]);
@@ -327,6 +332,7 @@ async function respondWithLena(
   const combos = (combosQ.data ?? []) as unknown[];
   const units = (unitsQ.data ?? []) as unknown[];
   const products = (productsQ.data ?? []) as unknown[];
+  const links = (linksQ.data ?? []) as unknown[];
   const contact = contactQ.data as { name: string | null; notes: string | null } | null;
   const tenantTz =
     (tenantQ.data as { timezone?: string } | null)?.timezone || "America/Sao_Paulo";
@@ -414,6 +420,7 @@ async function respondWithLena(
     combos as never,
     units as never,
     products as never,
+    links as never,
   );
   let system = buildDemoSystem(cfg);
 
