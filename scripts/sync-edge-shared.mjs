@@ -19,7 +19,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const subpackages = ["wa", "prompt", "tones", "db"];
+const subpackages = ["wa", "prompt", "tones", "db", "copilot"];
 
 const HEADER =
   "// ==========================================================================\n" +
