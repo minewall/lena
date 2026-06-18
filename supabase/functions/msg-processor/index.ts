@@ -23,6 +23,7 @@ import type {
 } from "../_shared/wa/types.ts";
 import { MetaCloudProvider } from "../_shared/wa/meta-cloud.ts";
 import { buildDemoSystem, brainRecordToPrompt } from "../_shared/prompt/index.ts";
+import { findCopilotStaff, handleCopilotMessage } from "./copilot.ts";
 
 const DEFAULT_MODEL = "claude-sonnet-4-6";
 const MODEL_LIGHT = "claude-haiku-4-5";
@@ -120,9 +121,35 @@ Deno.serve(async (req) => {
 
   try {
     if (event.payload.kind === "message") {
-      const ctx = await processInboundMessage(sb, event.tenant_id, event.payload);
-      if (ctx && ctx.conversationState === "lena" && event.payload.text) {
-        await respondWithLena(sb, event.tenant_id, ctx);
+      // Copiloto da equipe: se o número for de um staff cadastrado (com código),
+      // entra em modo interno e NÃO vira contato/conversa de cliente.
+      const staff = event.payload.text
+        ? await findCopilotStaff(sb, event.tenant_id, event.payload.fromPhoneE164)
+        : null;
+      if (staff) {
+        const secret = await loadSecret(sb, event.tenant_id);
+        const anthropicKey = Deno.env.get("ANTHROPIC_API_KEY");
+        if (secret && anthropicKey) {
+          const { data: t } = await sb
+            .from("tenants")
+            .select("timezone")
+            .eq("id", event.tenant_id)
+            .maybeSingle();
+          const tz = (t as { timezone?: string } | null)?.timezone || "America/Sao_Paulo";
+          await handleCopilotMessage(sb, event.tenant_id, {
+            staff,
+            phone: event.payload.fromPhoneE164,
+            text: event.payload.text!,
+            secret,
+            anthropicKey,
+            tz,
+          });
+        }
+      } else {
+        const ctx = await processInboundMessage(sb, event.tenant_id, event.payload);
+        if (ctx && ctx.conversationState === "lena" && event.payload.text) {
+          await respondWithLena(sb, event.tenant_id, ctx);
+        }
       }
     }
 
