@@ -190,6 +190,17 @@ export function OnboardingWizard() {
     setStep(next);
   }
 
+  async function finish() {
+    if (tenantId) {
+      try {
+        await updateBrain(tenantId, { onboarding_completed: true });
+      } catch {
+        // não trava o usuário no wizard se o flag falhar
+      }
+    }
+    navigate("/", { replace: true });
+  }
+
   const filledServices = services.filter((s) => s.name.trim()).length;
 
   if (loading) {
@@ -379,9 +390,7 @@ export function OnboardingWizard() {
                 </Button>
               </>
             ) : (
-              <Button onClick={() => navigate("/", { replace: true })}>
-                Ir para o painel
-              </Button>
+              <Button onClick={finish}>Ir para o painel</Button>
             )}
           </div>
         </div>

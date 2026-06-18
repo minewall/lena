@@ -39,6 +39,7 @@ export type TenantBrainRow = Omit<BaseTenantBrainRow, "payments"> & {
   team_private: string | null;
   persona_age: number | null;
   payments: PaymentsConfig;
+  onboarding_completed: boolean;
 };
 
 export type TenantBrainUpdate = Omit<BaseTenantBrainUpdate, "payments"> & {
@@ -51,6 +52,7 @@ export type TenantBrainUpdate = Omit<BaseTenantBrainUpdate, "payments"> & {
   team_private?: string | null;
   persona_age?: number | null;
   payments?: PaymentsConfig;
+  onboarding_completed?: boolean;
 };
 
 export async function loadBrain(tenantId: string) {

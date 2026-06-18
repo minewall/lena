@@ -8,6 +8,7 @@ import {
 import { fmtHHMM, loadAppointmentsForRange, type Appointment } from "../lib/agenda";
 import { loadConversations, type ConversationListItem } from "../lib/conversations";
 import { loadRecados, type Recado } from "../lib/recados";
+import { loadBrain } from "../lib/brain";
 import { relativeTime } from "../lib/time";
 import { useAuth } from "../store/auth";
 import { Card } from "../components/ui";
@@ -39,6 +40,7 @@ export function Dashboard() {
   const [todayAppts, setTodayAppts] = useState<Appointment[] | null>(null);
   const [recentConvs, setRecentConvs] = useState<ConversationListItem[] | null>(null);
   const [recados, setRecados] = useState<Recado[]>([]);
+  const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [insightDismissed, setInsightDismissed] = useState(false);
@@ -57,13 +59,15 @@ export function Dashboard() {
       loadAppointmentsForRange(currentTenantId, dayStart, dayEnd),
       loadConversations(currentTenantId, "open"),
       loadRecados(currentTenantId),
+      loadBrain(currentTenantId),
     ])
-      .then(([s, r, a, c, rec]) => {
+      .then(([s, r, a, c, rec, brain]) => {
         setStats(s);
         setRevenue(r);
         setTodayAppts(a);
         setRecentConvs(c.slice(0, 5));
         setRecados(rec);
+        setNeedsOnboarding(!brain.onboarding_completed);
       })
       .catch((e) => setError((e as Error).message))
       .finally(() => setLoading(false));
@@ -125,6 +129,23 @@ export function Dashboard() {
 
       {error ? (
         <Card className="text-terracota-dark text-sm">{error}</Card>
+      ) : null}
+
+      {needsOnboarding ? (
+        <div className="flex items-center justify-between gap-4 rounded-[var(--radius-card)] border border-terracota bg-terracota-soft px-5 py-4">
+          <div>
+            <h2 className="font-display text-lg text-cafe">Configure a Lena</h2>
+            <p className="mt-1 text-sm text-cafe-soft">
+              Faltam alguns passos pra Lena atender no perfil do seu negócio. Leva uns minutos.
+            </p>
+          </div>
+          <Link
+            to="/comecar"
+            className="shrink-0 rounded-xl bg-terracota px-4 py-2 font-medium text-white transition hover:bg-terracota-dark"
+          >
+            Continuar configuração
+          </Link>
+        </div>
       ) : null}
 
       {/* Recados da Lena — superfície proativa; cai no insight-saudação quando
