@@ -15,7 +15,19 @@ import {
   type MensagemResumo,
 } from "../../lib/clientes";
 import { useAuth } from "../../store/auth";
-import { Button, Card, StatusPill, Textarea, TextInput } from "../../components/ui";
+import { Button, Card, Select, StatusPill, Textarea, TextInput } from "../../components/ui";
+import {
+  addManualPoints,
+  loadLoyaltyBalance,
+  loadLoyaltyConfig,
+  loadLoyaltyEntries,
+  recordProductSale,
+  starsFor,
+  type LoyaltyConfig,
+  type LoyaltyEntry,
+} from "../../lib/fidelidade";
+import { loadProducts } from "../../lib/produtos";
+import type { TenantProduct } from "@lena/shared/db";
 
 function fmtDateTime(iso: string): string {
   return new Date(iso).toLocaleString("pt-BR", {
@@ -342,8 +354,10 @@ export function ClientePerfil() {
           )}
         </div>
 
-        {/* sidebar: tags + notas + opt-out */}
+        {/* sidebar: fidelidade + tags + notas + opt-out */}
         <div className="flex flex-col gap-4">
+          {tenantId ? <LoyaltyCard tenantId={tenantId} contactId={cliente.id} /> : null}
+
           <Card className="flex flex-col gap-3">
             <h2 className="font-display text-base text-cafe">Tags</h2>
             <TagEditor
@@ -392,6 +406,249 @@ export function ClientePerfil() {
           </Card>
         </div>
       </div>
+    </div>
+  );
+}
+
+/* ── Fidelidade do cliente: saldo, estrelas, venda e ajuste ────────────── */
+
+const SOURCE_LABEL: Record<string, string> = {
+  servico: "serviço",
+  produto: "produto",
+  manual: "ajuste manual",
+  ajuste: "ajuste",
+};
+
+function LoyaltyCard({ tenantId, contactId }: { tenantId: string; contactId: string }) {
+  const [cfg, setCfg] = useState<LoyaltyConfig | null>(null);
+  const [balance, setBalance] = useState<number | null>(null);
+  const [entries, setEntries] = useState<LoyaltyEntry[]>([]);
+  const [products, setProducts] = useState<TenantProduct[]>([]);
+  const [panel, setPanel] = useState<null | "ajuste" | "venda">(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const reload = useCallback(async () => {
+    const [c, b, e] = await Promise.all([
+      loadLoyaltyConfig(tenantId),
+      loadLoyaltyBalance(contactId),
+      loadLoyaltyEntries(contactId),
+    ]);
+    setCfg(c);
+    setBalance(b);
+    setEntries(e);
+  }, [tenantId, contactId]);
+
+  useEffect(() => {
+    reload().catch((e) => setError((e as Error).message));
+    loadProducts(tenantId).then(setProducts).catch(() => {});
+  }, [reload, tenantId]);
+
+  if (balance === null) {
+    return <Card className="text-sm text-cafe-soft animate-pulse-soft">carregando fidelidade…</Card>;
+  }
+
+  const stars = cfg ? starsFor(balance, cfg.star_thresholds) : 0;
+  const enabled = cfg?.enabled ?? false;
+
+  return (
+    <Card className="flex flex-col gap-3">
+      <div className="flex items-center justify-between">
+        <h2 className="font-display text-base text-cafe">Fidelidade</h2>
+        {!enabled ? (
+          <Link to="/cerebro/fidelidade" className="text-[11px] font-semibold text-terracota hover:text-terracota-dark">
+            ativar
+          </Link>
+        ) : null}
+      </div>
+
+      <div className="flex items-baseline gap-2">
+        <span className="font-display text-[28px] font-bold tabular-nums text-cafe">{balance}</span>
+        <span className="text-[12px] text-cafe-soft">pontos</span>
+        {stars > 0 ? (
+          <span className="ml-auto text-[15px] tracking-tight text-salvia" title={`${stars} estrelas`}>
+            {"★".repeat(stars)}
+            <span className="text-creme-edge">{"★".repeat(Math.max(0, (cfg?.star_thresholds.length ?? 0) - stars))}</span>
+          </span>
+        ) : null}
+      </div>
+
+      {!enabled ? (
+        <p className="text-[11.5px] text-cafe-muted">
+          Programa desativado — os pontos não acumulam até ativar em Cérebro › Fidelidade.
+        </p>
+      ) : null}
+
+      {error ? <StatusPill kind="error">{error}</StatusPill> : null}
+
+      {entries.length > 0 ? (
+        <ul className="flex flex-col divide-y divide-creme-edge text-[12px]">
+          {entries.slice(0, 5).map((e) => (
+            <li key={e.id} className="flex items-center justify-between py-1.5">
+              <span className="text-cafe-soft">
+                {e.note || SOURCE_LABEL[e.source] || e.source}
+              </span>
+              <span className={`font-semibold tabular-nums ${e.points >= 0 ? "text-salvia" : "text-terracota-dark"}`}>
+                {e.points >= 0 ? "+" : ""}
+                {e.points}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => setPanel(panel === "venda" ? null : "venda")}
+          className="rounded-lg border border-creme-edge bg-white px-2.5 py-1 text-xs font-semibold text-cafe hover:bg-creme-soft"
+        >
+          + Venda de produto
+        </button>
+        <button
+          type="button"
+          onClick={() => setPanel(panel === "ajuste" ? null : "ajuste")}
+          className="rounded-lg border border-creme-edge bg-white px-2.5 py-1 text-xs font-semibold text-cafe hover:bg-creme-soft"
+        >
+          + Ajustar pontos
+        </button>
+      </div>
+
+      {panel === "venda" ? (
+        <SalePanel
+          tenantId={tenantId}
+          contactId={contactId}
+          products={products.filter((p) => p.active)}
+          onDone={() => { setPanel(null); void reload(); }}
+        />
+      ) : null}
+      {panel === "ajuste" ? (
+        <AdjustPanel
+          tenantId={tenantId}
+          contactId={contactId}
+          onDone={() => { setPanel(null); void reload(); }}
+        />
+      ) : null}
+    </Card>
+  );
+}
+
+function SalePanel({
+  tenantId,
+  contactId,
+  products,
+  onDone,
+}: {
+  tenantId: string;
+  contactId: string;
+  products: TenantProduct[];
+  onDone: () => void;
+}) {
+  const [productId, setProductId] = useState(products[0]?.id ?? "");
+  const [qty, setQty] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (products.length === 0) {
+    return <p className="text-[12px] text-cafe-muted">Nenhum produto ativo para vender.</p>;
+  }
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+    try {
+      const prod = products.find((p) => p.id === productId);
+      await recordProductSale({
+        tenant_id: tenantId,
+        contact_id: contactId,
+        product_id: productId,
+        qty: Math.max(1, qty),
+        unit_price_cents: prod?.price_cents ?? null,
+      });
+      onDone();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-[10px] border border-creme-edge bg-creme-soft/60 p-3">
+      <Select value={productId} onChange={(e) => setProductId(e.target.value)}>
+        {products.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name}
+            {p.price_cents != null ? ` — R$ ${(p.price_cents / 100).toFixed(2)}` : ""}
+          </option>
+        ))}
+      </Select>
+      <div className="flex items-center gap-2">
+        <TextInput
+          type="number"
+          min={1}
+          value={qty}
+          onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))}
+          className="w-20"
+        />
+        <Button onClick={save} disabled={busy} className="py-1.5 text-sm">
+          {busy ? "registrando…" : "Registrar venda"}
+        </Button>
+      </div>
+      <p className="text-[11px] text-cafe-muted">
+        Baixa o estoque e credita pontos pelo valor, se o programa estiver ativo.
+      </p>
+      {error ? <StatusPill kind="error">{error}</StatusPill> : null}
+    </div>
+  );
+}
+
+function AdjustPanel({
+  tenantId,
+  contactId,
+  onDone,
+}: {
+  tenantId: string;
+  contactId: string;
+  onDone: () => void;
+}) {
+  const [points, setPoints] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save() {
+    const n = Math.round(Number(points));
+    if (!n) return setError("Informe um número (pode ser negativo).");
+    setBusy(true);
+    setError(null);
+    try {
+      await addManualPoints(tenantId, contactId, n, note.trim());
+      onDone();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-[10px] border border-creme-edge bg-creme-soft/60 p-3">
+      <div className="flex items-center gap-2">
+        <TextInput
+          type="number"
+          placeholder="± pontos"
+          value={points}
+          onChange={(e) => setPoints(e.target.value)}
+          className="w-24"
+        />
+        <TextInput
+          placeholder="motivo (opcional)"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </div>
+      <Button onClick={save} disabled={busy} className="py-1.5 text-sm">
+        {busy ? "salvando…" : "Lançar ajuste"}
+      </Button>
+      {error ? <StatusPill kind="error">{error}</StatusPill> : null}
     </div>
   );
 }

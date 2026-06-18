@@ -68,6 +68,7 @@ const NAV_GROUPS: NavGroup[] = [
           { to: "/cerebro", label: "Dados gerais", end: true },
           { to: "/cerebro/servicos", label: "Serviços" },
           { to: "/cerebro/produtos", label: "Produtos" },
+          { to: "/cerebro/fidelidade", label: "Fidelidade" },
           { to: "/cerebro/combos", label: "Combos" },
           { to: "/cerebro/local", label: "Local" },
           { to: "/cerebro/pagamentos", label: "Pagamentos" },

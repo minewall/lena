@@ -63,6 +63,19 @@ export interface TeamMember {
   spec?: string;
 }
 
+/** Fidelidade: config do programa + saldo/estrelas do contato atual. */
+export interface BrainLoyalty {
+  enabled?: boolean;
+  /** saldo de pontos do cliente desta conversa */
+  points?: number;
+  /** estrelas do cliente (derivado das faixas) */
+  stars?: number;
+  /** o que o cliente ganha (texto livre) */
+  benefit?: string;
+  /** pontos por real gasto */
+  perReal?: number;
+}
+
 export interface BrainPayments {
   methods?: string[];
   pixKeyType?: string;
@@ -97,6 +110,8 @@ export interface TenantBrain {
   combos?: BrainCombo[];
   /** vínculos entre serviços (requisito/incluído/complemento + preço) */
   links?: BrainServiceLink[];
+  /** fidelidade: programa + saldo do contato atual (setado por mensagem) */
+  loyalty?: BrainLoyalty;
   promo?: string;
   extras?: string;
   tone?: Tone | string;

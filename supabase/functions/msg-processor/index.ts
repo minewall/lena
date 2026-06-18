@@ -286,7 +286,7 @@ async function respondWithLena(
   }
 
   // load brain + services + categorias + combos + contact + tenant (timezone)
-  const [brainQ, servicesQ, categoriesQ, combosQ, unitsQ, productsQ, linksQ, contactQ, tenantQ] =
+  const [brainQ, servicesQ, categoriesQ, combosQ, unitsQ, productsQ, linksQ, contactQ, tenantQ, loyaltyCfgQ] =
     await Promise.all([
       sb.from("tenant_brains").select("*").eq("tenant_id", tenantId).maybeSingle(),
       sb
@@ -324,6 +324,11 @@ async function respondWithLena(
         .order("position", { ascending: true }),
       sb.from("contacts").select("name, notes").eq("id", ctx.contactId).maybeSingle(),
       sb.from("tenants").select("timezone").eq("id", tenantId).maybeSingle(),
+      sb
+        .from("tenant_loyalty_config")
+        .select("enabled, points_per_brl, star_thresholds, benefit_note")
+        .eq("tenant_id", tenantId)
+        .maybeSingle(),
     ]);
 
   const brain = brainQ.data as Record<string, unknown> | null;
@@ -422,6 +427,29 @@ async function respondWithLena(
     products as never,
     links as never,
   );
+
+  // fidelidade: se o programa está ativo, anexa saldo/estrelas do contato atual
+  const loyaltyCfg = loyaltyCfgQ.data as
+    | { enabled: boolean; points_per_brl: number; star_thresholds: number[]; benefit_note: string | null }
+    | null;
+  if (loyaltyCfg?.enabled && ctx.contactId) {
+    const { data: bal } = await sb.rpc("contact_loyalty_balance", {
+      p_contact_id: ctx.contactId,
+    });
+    const points = typeof bal === "number" ? bal : 0;
+    const thresholds = Array.isArray(loyaltyCfg.star_thresholds)
+      ? loyaltyCfg.star_thresholds
+      : [];
+    const stars = thresholds.filter((t) => points >= t).length;
+    (cfg as { loyalty?: unknown }).loyalty = {
+      enabled: true,
+      points,
+      stars,
+      benefit: loyaltyCfg.benefit_note ?? undefined,
+      perReal: Number(loyaltyCfg.points_per_brl) || undefined,
+    };
+  }
+
   let system = buildDemoSystem(cfg);
 
   if (contact?.notes && contact.notes.trim().length > 0) {

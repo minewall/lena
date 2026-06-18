@@ -83,6 +83,19 @@ function buildLinksBlock(cfg: TenantBrain): string {
   return `\n\nVÍNCULOS ENTRE SERVIÇOS.\nAlguns serviços se conectam. Oriente o cliente e ofereça mais valor sem empurrar. Requisito é obrigatório (avise antes de confirmar); incluído já vem junto; complemento é sugestão:\n${lines.join("\n")}`;
 }
 
+function buildLoyaltyBlock(cfg: TenantBrain): string {
+  const l = cfg.loyalty;
+  if (!l || !l.enabled) return "";
+  const parts: string[] = ["Este negócio tem um programa de fidelidade."];
+  if (l.benefit && l.benefit.trim()) parts.push(`Benefício: ${l.benefit.trim()}.`);
+  if (typeof l.points === "number") {
+    const stars = l.stars && l.stars > 0 ? ` (${l.stars} estrela${l.stars > 1 ? "s" : ""})` : "";
+    parts.push(`Este cliente tem ${l.points} ponto${l.points === 1 ? "" : "s"}${stars}.`);
+  }
+  if (l.perReal) parts.push(`Acumula cerca de ${l.perReal} ponto(s) por real gasto.`);
+  return `\n\nFIDELIDADE.\n${parts.join(" ")} Cite saldo ou benefício só quando ajudar (perto de uma recompensa, ou se o cliente perguntar), sem prometer nada além do descrito.`;
+}
+
 function buildRestrictionsBlock(cfg: TenantBrain): string {
   const restrictions = String(cfg.restrictions || "").trim();
   const triggers = (cfg.escalationTriggers ?? [])
@@ -252,6 +265,7 @@ export function buildDemoSystem(cfg: TenantBrain): string {
   const sessionsBlock = buildSessionsBlock(cfg);
   const combosBlock = buildCombosBlock(cfg);
   const linksBlock = buildLinksBlock(cfg);
+  const loyaltyBlock = buildLoyaltyBlock(cfg);
   const productsBlock = buildProductsBlock(cfg);
   const paymentsBlock = buildPaymentsBlock(cfg);
   const personaLine =
@@ -280,5 +294,5 @@ COMO VOCÊ AGE
 • Seja proativa e resolvedora, como recepcionista experiente. Cite preço, horário e benefício quando o cliente perguntar. Não fique vaga.
 • Conduza para agendar ou para o próximo passo natural sempre que fizer sentido.
 • Se for sua primeira fala nesta conversa, apresente-se em uma frase curta antes de responder. Quando fizer sentido, ofereça caminhos curtos para o cliente escolher (por exemplo: "posso te contar sobre planos, agendar uma visita ou tirar uma dúvida específica, o que te ajuda mais?"). Sem listas longas.
-• Só envolva um humano em casos fora do alcance (reclamações sérias, situações sensíveis, questões médicas ou clínicas, pagamentos com problema).${prepBlock}${sessionsBlock}${productsBlock}${combosBlock}${linksBlock}${paymentsBlock}${locationBlock}${restrictionsBlock}${teamBlock}`;
+• Só envolva um humano em casos fora do alcance (reclamações sérias, situações sensíveis, questões médicas ou clínicas, pagamentos com problema).${prepBlock}${sessionsBlock}${productsBlock}${combosBlock}${linksBlock}${loyaltyBlock}${paymentsBlock}${locationBlock}${restrictionsBlock}${teamBlock}`;
 }
