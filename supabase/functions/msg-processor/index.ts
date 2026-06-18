@@ -39,6 +39,7 @@ const LOOKBACK_MINUTES = 60;
 const DEFAULT_DIRECT_AFTER = 10;
 const DEFAULT_HANDOFF_AFTER = 20;
 const NOTES_UPDATE_EVERY_TURNS = 5;
+const SALES_TOOLS = new Set(["checar_estoque", "registrar_venda"]);
 
 // micro-USD por 1k tokens (USD/1M ÷ 1000 × 1e6 = USD/1k × 1e6)
 const PRICING_MICRO_PER_1K: Record<string, { in: number; out: number }> = {
@@ -340,7 +341,7 @@ async function respondWithLena(
         .order("position", { ascending: true }),
       sb
         .from("tenant_products")
-        .select("name, price_cents, track_stock, stock, active")
+        .select("id, name, price_cents, track_stock, stock, active")
         .eq("tenant_id", tenantId)
         .eq("active", true)
         .order("position", { ascending: true }),
@@ -489,14 +490,20 @@ async function respondWithLena(
       `\n\nATENÇÃO: este cliente já mandou ${inCount} mensagens na última hora. Responda em UMA única frase, vá direto ao ponto. Ofereça transferir para um humano da equipe agora ("quer que eu te conecte com nossa equipe?").`;
   }
 
-  // ── tools de agenda (só se o tenant tem disponibilidade configurada) ──
+  // ── tools (agenda se há disponibilidade; venda se há produtos ativos) ──
   const { count: availCount } = await sb
     .from("tenant_availability")
     .select("id", { count: "exact", head: true })
     .eq("tenant_id", tenantId)
     .eq("active", true);
   const agendaEnabled = (availCount ?? 0) > 0;
-  const tools = agendaEnabled ? buildAgendaTools() : undefined;
+  const productsEnabled = products.length > 0;
+  const loyaltyEnabled = !!loyaltyCfg?.enabled;
+  const toolList = [
+    ...(agendaEnabled ? buildAgendaTools() : []),
+    ...(productsEnabled ? buildSalesTools() : []),
+  ];
+  const tools = toolList.length > 0 ? toolList : undefined;
 
   if (agendaEnabled) {
     const tz = tenantTz;
@@ -508,6 +515,18 @@ async function respondWithLena(
       `\n2. Confirme o horário e o serviço com o cliente.` +
       `\n3. Use criar_agendamento. Se o horário foi tomado, ofereça outro da lista.` +
       `\nPergunte o nome do cliente se ainda não souber. Para cancelar, use cancelar_agendamento com o id que você criou.`;
+  }
+
+  if (productsEnabled) {
+    system +=
+      `\n\nVENDA DE PRODUTOS. Você consegue registrar uma venda de verdade.` +
+      `\n1. Ofereça um produto quando combinar com o que o cliente já quer ou perguntou, sem empurrar. Um de cada vez, no momento certo.` +
+      `\n2. Antes de fechar, use checar_estoque para confirmar a disponibilidade e o preço. Nunca prometa um produto esgotado.` +
+      `\n3. Só use registrar_venda DEPOIS que o cliente confirmar claramente que quer comprar ("quero", "pode ser"). Confirme o produto e a quantidade antes.` +
+      `\n4. Depois de registrar, diga como pagar (Pix ou na recepção) com os dados de pagamento que você já tem. Nunca peça dados de cartão pelo WhatsApp.` +
+      (loyaltyEnabled
+        ? `\n5. Se a compra rende pontos de fidelidade, pode mencionar o saldo com naturalidade.`
+        : "");
   }
 
   // ── loop de conversa com tool use ──
@@ -567,16 +586,27 @@ async function respondWithLena(
       const toolResults: unknown[] = [];
       for (const b of blocks) {
         if (b.type !== "tool_use") continue;
-        const result = await executeAgendaTool(sb, {
-          tenantId,
-          tz: tenantTz,
-          conversationId: ctx.conversationId,
-          contactId: ctx.contactId,
-          contactName: contact?.name ?? null,
-          services: services as { id: string; name: string; duration_min: number | null }[],
-          name: b.name ?? "",
-          input: (b.input ?? {}) as Record<string, unknown>,
-        });
+        const toolName = b.name ?? "";
+        const input = (b.input ?? {}) as Record<string, unknown>;
+        const result = SALES_TOOLS.has(toolName)
+          ? await executeSalesTool(sb, {
+              tenantId,
+              contactId: ctx.contactId,
+              loyaltyEnabled,
+              products: products as SalesProduct[],
+              name: toolName,
+              input,
+            })
+          : await executeAgendaTool(sb, {
+              tenantId,
+              tz: tenantTz,
+              conversationId: ctx.conversationId,
+              contactId: ctx.contactId,
+              contactName: contact?.name ?? null,
+              services: services as { id: string; name: string; duration_min: number | null }[],
+              name: toolName,
+              input,
+            });
         toolResults.push({
           type: "tool_result",
           tool_use_id: b.id,
@@ -631,7 +661,7 @@ async function respondWithLena(
     input_tokens: totalIn,
     output_tokens: totalOut,
     cost_micro_usd: costMicroUsd,
-    meta: { tier, stop_reason: lastStopReason, agenda: agendaEnabled },
+    meta: { tier, stop_reason: lastStopReason, agenda: agendaEnabled, sales: productsEnabled },
   });
 
   console.log(
@@ -844,6 +874,136 @@ function tzOffsetMs(date: Date, tz: string): number {
     map.second,
   );
   return asUtcWall - date.getTime();
+}
+
+// ── tools de venda ─────────────────────────────────────────────────────────
+
+interface SalesProduct {
+  id: string;
+  name: string;
+  price_cents: number | null;
+  track_stock: boolean;
+  stock: number | null;
+}
+
+interface SalesToolCtx {
+  tenantId: string;
+  contactId: string;
+  loyaltyEnabled: boolean;
+  products: SalesProduct[];
+  name: string;
+  input: Record<string, unknown>;
+}
+
+function buildSalesTools() {
+  return [
+    {
+      name: "checar_estoque",
+      description:
+        "Confere a disponibilidade real e o preço de um produto antes de fechar a venda. Use sempre antes de confirmar um produto, pois o estoque pode ter mudado.",
+      input_schema: {
+        type: "object",
+        properties: {
+          produto: { type: "string", description: "Nome do produto a conferir." },
+        },
+        required: ["produto"],
+      },
+    },
+    {
+      name: "registrar_venda",
+      description:
+        "Registra uma venda de produto de verdade. Só use DEPOIS que o cliente confirmar claramente que quer comprar. Baixa o estoque e credita pontos de fidelidade quando houver. Nunca registre sem a confirmação explícita do cliente.",
+      input_schema: {
+        type: "object",
+        properties: {
+          produto: { type: "string", description: "Nome do produto vendido." },
+          quantidade: {
+            type: "integer",
+            description: "Quantidade vendida. Use 1 se o cliente não especificou.",
+          },
+        },
+        required: ["produto"],
+      },
+    },
+  ];
+}
+
+function formatBRL(cents: number): string {
+  return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+function matchProduct(products: SalesProduct[], query: string): SalesProduct | undefined {
+  const q = query.trim().toLowerCase();
+  if (!q) return undefined;
+  return (
+    products.find((p) => p.name.toLowerCase() === q) ??
+    products.find(
+      (p) => p.name.toLowerCase().includes(q) || q.includes(p.name.toLowerCase()),
+    )
+  );
+}
+
+async function executeSalesTool(
+  sb: ReturnType<typeof getServiceClient>,
+  ctx: SalesToolCtx,
+): Promise<unknown> {
+  try {
+    const match = matchProduct(ctx.products, String(ctx.input.produto ?? ""));
+    if (!match) return { ok: false, error: "produto_nao_encontrado" };
+
+    if (ctx.name === "checar_estoque") {
+      const disponivel = !match.track_stock || (match.stock ?? 0) > 0;
+      return {
+        ok: true,
+        produto: match.name,
+        disponivel,
+        estoque: match.track_stock ? (match.stock ?? 0) : null,
+        preco: match.price_cents != null ? formatBRL(match.price_cents) : "sob consulta",
+      };
+    }
+
+    if (ctx.name === "registrar_venda") {
+      const qty = Math.max(1, Math.floor(Number(ctx.input.quantidade ?? 1)) || 1);
+      if (match.track_stock && (match.stock ?? 0) < qty) {
+        return { ok: false, error: "estoque_insuficiente", estoque: match.stock ?? 0 };
+      }
+      const unit = match.price_cents ?? null;
+      const total = unit != null ? unit * qty : null;
+
+      const { error } = await sb.from("product_sales").insert({
+        tenant_id: ctx.tenantId,
+        contact_id: ctx.contactId,
+        product_id: match.id,
+        qty,
+        unit_price_cents: unit,
+        total_cents: total,
+      });
+      if (error) return { ok: false, error: error.message };
+
+      // reflete a baixa no estado local p/ os próximos turnos desta conversa
+      if (match.track_stock && match.stock != null) {
+        match.stock = Math.max(0, match.stock - qty);
+      }
+
+      const out: Record<string, unknown> = {
+        ok: true,
+        produto: match.name,
+        quantidade: qty,
+        total: total != null ? formatBRL(total) : "sob consulta",
+      };
+      if (ctx.loyaltyEnabled) {
+        const { data: bal } = await sb.rpc("contact_loyalty_balance", {
+          p_contact_id: ctx.contactId,
+        });
+        if (typeof bal === "number") out.saldo_pontos = bal;
+      }
+      return out;
+    }
+
+    return { ok: false, error: "ferramenta_desconhecida" };
+  } catch (e) {
+    return { ok: false, error: String((e as Error).message ?? e) };
+  }
 }
 
 // ── helpers ─────────────────────────────────────────────────────────────
