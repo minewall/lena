@@ -53,6 +53,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: "/agenda", label: "Agenda", icon: IconCalendar },
       { to: "/clientes", label: "Clientes", icon: IconUsers },
       { to: "/relatorios", label: "Relatórios", icon: IconChart },
+      { to: "/metas", label: "Metas", icon: IconTarget },
     ],
   },
   {

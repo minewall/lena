@@ -30,6 +30,7 @@ import { Login } from "./pages/Login";
 import { Prospeccao } from "./pages/Prospeccao";
 import { Relatorios } from "./pages/Relatorios";
 import { RelatorioView } from "./pages/Relatorios/View";
+import { Metas } from "./pages/Metas";
 import { ClientesPage } from "./pages/Clientes";
 import { ClientePerfil } from "./pages/Clientes/Perfil";
 import { AverseTenants } from "./pages/Averse/Tenants";
@@ -75,6 +76,7 @@ export function App() {
           <Route path="/agenda" element={<Agenda />} />
           <Route path="/relatorios" element={<Relatorios />} />
           <Route path="/relatorios/:slug" element={<RelatorioView />} />
+          <Route path="/metas" element={<Metas />} />
           <Route path="/prospeccao" element={<Prospeccao />} />
           <Route path="/averse/tenants" element={<AverseTenants />} />
           <Route path="/averse/tenants/:id" element={<AverseTenantPerfil />} />
