@@ -61,7 +61,7 @@ export function CreateTenant() {
     if (typeof data === "string") {
       setCurrentTenant(data);
     }
-    navigate("/", { replace: true });
+    navigate("/comecar", { replace: true });
   }
 
   return (

@@ -26,6 +26,7 @@ import { ConfiguracoesSobre } from "./pages/Configuracoes/Sobre";
 import { ConversasPage } from "./pages/Conversas";
 import { Agenda } from "./pages/Agenda/index";
 import { CreateTenant } from "./pages/CreateTenant";
+import { OnboardingWizard } from "./pages/Onboarding/Wizard";
 import { Dashboard } from "./pages/Dashboard";
 import { Login } from "./pages/Login";
 import { Prospeccao } from "./pages/Prospeccao";
@@ -43,6 +44,15 @@ export function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/auth/callback" element={<AuthCallback />} />
+
+        <Route
+          path="/comecar"
+          element={
+            <AuthGate>
+              <OnboardingWizard />
+            </AuthGate>
+          }
+        />
 
         <Route
           element={
