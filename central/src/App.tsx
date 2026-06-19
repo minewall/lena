@@ -16,6 +16,7 @@ import { CerebroFidelidade } from "./pages/Cerebro/Fidelidade";
 import { CerebroTom } from "./pages/Cerebro/Tom";
 import { ConfiguracoesEquipe } from "./pages/Configuracoes/Equipe";
 import { ConfiguracoesGeral } from "./pages/Configuracoes/Geral";
+import { ConfiguracoesIntegracoes } from "./pages/Configuracoes/Integracoes";
 import { ConfiguracoesLayout } from "./pages/Configuracoes/Layout";
 import { ConfiguracoesWhatsapp } from "./pages/Configuracoes/Whatsapp";
 import { ConfiguracoesAparencia } from "./pages/Configuracoes/Aparencia";
@@ -102,6 +103,7 @@ export function App() {
           >
             <Route index element={<ConfiguracoesGeral />} />
             <Route path="whatsapp" element={<ConfiguracoesWhatsapp />} />
+            <Route path="integracoes" element={<ConfiguracoesIntegracoes />} />
             <Route path="equipe" element={<ConfiguracoesEquipe />} />
             <Route path="aparencia" element={<ConfiguracoesAparencia />} />
             <Route path="notificacoes" element={<ConfiguracoesNotificacoes />} />

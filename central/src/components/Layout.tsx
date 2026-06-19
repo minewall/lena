@@ -85,6 +85,7 @@ const NAV_GROUPS: NavGroup[] = [
         children: [
           { to: "/configuracoes", label: "Geral", end: true },
           { to: "/configuracoes/whatsapp", label: "WhatsApp" },
+          { to: "/configuracoes/integracoes", label: "Integrações" },
           { to: "/configuracoes/equipe", label: "Equipe" },
           { to: "/configuracoes/aparencia", label: "Aparência" },
           { to: "/configuracoes/notificacoes", label: "Notificações" },
