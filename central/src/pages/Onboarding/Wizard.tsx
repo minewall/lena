@@ -16,6 +16,7 @@ import {
   PAYMENT_METHODS,
   PIX_KEY_TYPES,
   SUGGESTED_SERVICES,
+  suggestOnboarding,
 } from "../../lib/onboarding";
 import type { SegmentValue } from "../../lib/segments";
 import { Button, Card, Field, Select, StatusPill, TextInput, Textarea } from "../../components/ui";
@@ -48,6 +49,14 @@ export function OnboardingWizard() {
   const [hours, setHours] = useState("");
   const [promo, setPromo] = useState("");
 
+  // entrevista por IA ("Lena entrevista o dono")
+  const [segment, setSegment] = useState<SegmentValue>("outro");
+  const [description, setDescription] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiDone, setAiDone] = useState(false);
+  const [suggestedTone, setSuggestedTone] = useState<string | null>(null);
+
   // step 2 — serviços
   const [services, setServices] = useState<ServiceRow[]>([]);
   const [initialIds, setInitialIds] = useState<string[]>([]);
@@ -71,6 +80,7 @@ export function OnboardingWizard() {
         setHours(brain.hours ?? "");
         setPromo(brain.promo ?? "");
         const seg = (brain.segment ?? "outro") as SegmentValue;
+        setSegment(seg);
         const pay = brain.payments ?? {};
         setMethods(Array.isArray(pay.methods) ? pay.methods : []);
         if (pay.pix_key_type) setPixType(pay.pix_key_type);
@@ -120,6 +130,33 @@ export function OnboardingWizard() {
     setMethods((cur) => (cur.includes(m) ? cur.filter((x) => x !== m) : [...cur, m]));
   }
 
+  async function runSuggest() {
+    const desc = description.trim();
+    if (desc.length < 3) return;
+    setAiError(null);
+    setAiLoading(true);
+    try {
+      const s = await suggestOnboarding({ segment, name, description: desc });
+      if (s.hours) setHours(s.hours);
+      if (s.promo) setPromo(s.promo);
+      if (s.tone) setSuggestedTone(s.tone);
+      if (s.services && s.services.length > 0) {
+        setServices(
+          s.services.map((sv) => ({
+            name: sv.name,
+            price: centsToBRLInput(sv.price_cents ?? null),
+            duration: sv.duration_min != null ? String(sv.duration_min) : "",
+          })),
+        );
+      }
+      setAiDone(true);
+    } catch (e) {
+      setAiError((e as Error).message ?? "não consegui sugerir agora");
+    } finally {
+      setAiLoading(false);
+    }
+  }
+
   async function persistServices(tid: string) {
     const curIds = services.filter((s) => s.id).map((s) => s.id as string);
     for (const id of initialIds.filter((id) => !curIds.includes(id))) {
@@ -160,6 +197,7 @@ export function OnboardingWizard() {
     if (step === 0) {
       const patch: Record<string, unknown> = { hours: hours.trim(), promo: promo.trim() };
       if (name.trim()) patch.business_name = name.trim();
+      if (suggestedTone) patch.tone = suggestedTone;
       await updateBrain(tid, patch);
     } else if (step === 1) {
       await persistServices(tid);
@@ -241,6 +279,28 @@ export function OnboardingWizard() {
           {step === 0 && (
             <div className="flex flex-col gap-4">
               <h2 className="font-display text-xl text-cafe">Sobre o negócio</h2>
+
+              <div className="rounded-xl border border-creme-edge bg-salvia-soft p-4">
+                <p className="text-sm font-medium text-cafe">Deixa a Lena preencher pra você</p>
+                <p className="mt-1 text-xs text-cafe-soft">
+                  Conte em poucas linhas o que seu negócio faz. Eu sugiro horários,
+                  serviços e o tom certo, e você revisa tudo abaixo.
+                </p>
+                <Textarea
+                  className="mt-2 w-full"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Ex.: Salão de beleza em Pinheiros, foco em coloração e corte feminino. Abro de terça a sábado, das 9h às 19h."
+                />
+                <div className="mt-2 flex flex-wrap items-center gap-3">
+                  <Button onClick={runSuggest} disabled={aiLoading || description.trim().length < 3}>
+                    {aiLoading ? "preparando…" : "Preparar com a Lena"}
+                  </Button>
+                  {aiDone ? <StatusPill kind="saved">preenchi abaixo, revise</StatusPill> : null}
+                  {aiError ? <span className="text-xs text-terracota-dark">{aiError}</span> : null}
+                </div>
+              </div>
+
               <Field label="Nome do negócio">
                 <TextInput value={name} onChange={(e) => setName(e.target.value)} />
               </Field>
